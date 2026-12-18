@@ -1,0 +1,54 @@
+import { aqiCategory } from "@/lib/aqi";
+import { clock, dayLabel, timeAgo } from "@/lib/format";
+import type { GroundSummary } from "@/lib/types";
+import ConfidenceBadge from "./ConfidenceBadge";
+
+export default function ComparisonTable({ grounds, now }: { grounds: GroundSummary[]; now: number }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <table className="w-full min-w-[820px] text-left text-sm">
+        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <tr>
+            <th className="px-3 py-2">Ground</th>
+            <th className="px-3 py-2">Best window</th>
+            <th className="px-3 py-2">Est. AQI</th>
+            <th className="px-3 py-2">Confidence</th>
+            <th className="px-3 py-2">Station used</th>
+            <th className="px-3 py-2">Distance</th>
+            <th className="px-3 py-2">Last reported</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {grounds.map((g) => {
+            const w = g.bestWindow;
+            const cat = w ? aqiCategory(w.aqi) : null;
+            return (
+              <tr key={g.ground.id} className="align-top">
+                <td className="px-3 py-3 font-medium text-slate-900">{g.ground.name}</td>
+                <td className="px-3 py-3">
+                  {w ? `${dayLabel(w.start, now)} ${clock(w.start)}–${clock(w.end)}` : "—"}
+                </td>
+                <td className="px-3 py-3">
+                  {w && cat && (
+                    <span className={`rounded-md px-2 py-0.5 font-semibold ${cat.cls}`}>
+                      {w.aqi} · {cat.label}
+                    </span>
+                  )}
+                </td>
+                <td className="px-3 py-3">
+                  <ConfidenceBadge level={g.confidence} score={g.confidenceScore} />
+                </td>
+                <td className="px-3 py-3">{g.station.name}</td>
+                <td className="px-3 py-3">{g.station.distanceKm} km</td>
+                <td className="px-3 py-3">
+                  {timeAgo(g.station.ageMinutes)}
+                  <span className="block text-xs text-slate-500">{clock(g.station.measuredAt)}</span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
