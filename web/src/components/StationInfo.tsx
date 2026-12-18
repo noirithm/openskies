@@ -1,5 +1,5 @@
 import { clock, timeAgo } from "@/lib/format";
-import type { GroundAssessment } from "@/lib/types";
+import type { GroundAssessment } from "@shared/types";
 
 export default function StationInfo({ a }: { a: GroundAssessment }) {
   const { station, nearest } = a;

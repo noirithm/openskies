@@ -1,6 +1,6 @@
-import { aqiCategory } from "@/lib/aqi";
+import { aqiCategory } from "@shared/aqi";
 import { clock, dayLabel } from "@/lib/format";
-import type { GroundSummary, PracticeWindow } from "@/lib/types";
+import type { GroundSummary, PracticeWindow } from "@shared/types";
 import ConfidenceBadge from "./ConfidenceBadge";
 import StationInfo from "./StationInfo";
 

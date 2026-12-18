@@ -1,11 +1,10 @@
-import { GROUNDS } from "./data/grounds";
-import { getMockReadings } from "./data/mockReadings";
-import { STATIONS } from "./data/stations";
-import { rankGrounds } from "./ranking";
-import type { RankingResponse } from "./types";
+import { GROUNDS } from "@shared/data/grounds";
+import { getMockReadings } from "@shared/data/mockReadings";
+import { STATIONS } from "@shared/data/stations";
+import { rankGrounds } from "@shared/ranking";
+import type { RankingResponse } from "@shared/types";
 
-// Commit 1: runs fully in the browser on mock data.
-// Commit 3 swaps this body for a fetch() to API Gateway; the UI won't change.
+// Still mock-only in the browser. Commit 3 swaps this body for a fetch() to API Gateway.
 export async function fetchRanking(groundIds: string[]): Promise<RankingResponse> {
   await new Promise((r) => setTimeout(r, 400)); // simulate network
   const now = Date.now();

@@ -46,6 +46,7 @@ export type GroundSummary = GroundAssessment & { bestWindow: PracticeWindow | nu
 export type RankingResponse = {
   generatedAt: number;
   dataSource: "mock" | "live";
+  lastRefreshAt?: number | null;
   windows: PracticeWindow[];
   grounds: GroundSummary[];
   unavailable: string[];

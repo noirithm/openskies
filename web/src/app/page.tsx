@@ -5,8 +5,8 @@ import ComparisonTable from "@/components/ComparisonTable";
 import GroundPicker from "@/components/GroundPicker";
 import WindowCard from "@/components/WindowCard";
 import { fetchRanking } from "@/lib/api";
-import { GROUNDS } from "@/lib/data/grounds";
-import type { RankingResponse } from "@/lib/types";
+import { GROUNDS } from "@shared/data/grounds";
+import type { RankingResponse } from "@shared/types";
 
 const MAX_GROUNDS = 4;
 const TOP_N = 6;

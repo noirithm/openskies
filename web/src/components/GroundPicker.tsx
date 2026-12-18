@@ -1,4 +1,4 @@
-import type { Ground } from "@/lib/types";
+import type { Ground } from "@shared/types";
 
 export default function GroundPicker({
   grounds,

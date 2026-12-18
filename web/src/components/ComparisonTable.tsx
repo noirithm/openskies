@@ -1,6 +1,6 @@
-import { aqiCategory } from "@/lib/aqi";
+import { aqiCategory } from "@shared/aqi";
 import { clock, dayLabel, timeAgo } from "@/lib/format";
-import type { GroundSummary } from "@/lib/types";
+import type { GroundSummary } from "@shared/types";
 import ConfidenceBadge from "./ConfidenceBadge";
 
 export default function ComparisonTable({ grounds, now }: { grounds: GroundSummary[]; now: number }) {
