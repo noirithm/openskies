@@ -13,7 +13,7 @@ import { Construct } from "constructs";
 const REPO_ROOT = path.join(__dirname, "../..");
 const BACKEND = path.join(REPO_ROOT, "backend");
 
-export class ClearWindowStack extends Stack {
+export class OpenSkiesStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
@@ -74,7 +74,7 @@ export class ClearWindowStack extends Stack {
 
     // HTTP API. No auth for the MVP, so CORS is open to any origin.
     const api = new apigw.HttpApi(this, "Api", {
-      apiName: "clearwindow-api",
+      apiName: "openskies-api",
       corsPreflight: {
         allowOrigins: ["*"],
         allowMethods: [apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.POST, apigw.CorsHttpMethod.OPTIONS],

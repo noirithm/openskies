@@ -11,7 +11,7 @@ const ENDPOINTS = [
   "https://overpass.private.coffee/api/interpreter",
 ];
 const TIMEOUT_MS = 20_000;
-const USER_AGENT = "ClearAirWindow/1.0 (hackathon demo; air-quality planner for outdoor sport)";
+const USER_AGENT = "OpenSkies/1.0 (hackathon demo; air-quality planner for outdoor sport)";
 const LEISURE_TYPES = ["pitch", "stadium", "sports_centre", "track"];
 const DEDUPE_M = 120;
 

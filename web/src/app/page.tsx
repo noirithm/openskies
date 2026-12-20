@@ -10,7 +10,11 @@ import Reveal from "@/components/Reveal";
 import SkyBackdrop, { type SkyMood } from "@/components/SkyBackdrop";
 import { verdictFor } from "@shared/aqi";
 import { fetchNearby, fetchRanking, refreshData, type Sport } from "@/lib/api";
-import { timeAgo } from "@/lib/format";
+import { clock, timeAgo } from "@/lib/format";
+import { useFavourites } from "@/lib/favourites";
+import { ageData, cacheKey, loadCache, saveCache } from "@/lib/offlineCache";
+import { useOnline } from "@/lib/useOnline";
+import PwaClient from "@/components/PwaClient";
 import type { Ground, RankingResponse } from "@shared/types";
 
 type Center = { lat: number; lon: number; name: string; source: LocationSource };
@@ -37,6 +41,10 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [view, setView] = useState<"nearby" | "saved">("nearby");
+  const [staleAt, setStaleAt] = useState<number | null>(null);
+  const { favs, isFav, toggle } = useFavourites();
+  const online = useOnline();
 
   // restore the last location (a per-device convenience)
   useEffect(() => {
@@ -64,12 +72,14 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!center) return;
+    if (!center || view !== "nearby") return;
     let cancelled = false;
+    const key = cacheKey(center, sport, radiusKm);
     (async () => {
       setError(null);
       setEmpty(false);
       setNotice(null);
+      setStaleAt(null);
       setPhase("grounds");
       try {
         const nearby = await fetchNearby(center, radiusKm, sport);
@@ -83,9 +93,20 @@ export default function Home() {
         const r = await fetchRanking(nearby.slice(0, MAX_RANKED));
         if (cancelled) return;
         setData(r);
+        setStaleAt(null);
+        saveCache(key, r);
         setSelectedId(r.grounds[0]?.ground.id ?? null);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Something went wrong");
+        if (cancelled) return;
+        const hit = loadCache(key);
+        if (hit) {
+          const aged = ageData(hit.data);
+          setData(aged);
+          setStaleAt(hit.savedAt);
+          setSelectedId(aged.grounds[0]?.ground.id ?? null);
+        } else {
+          setError(e instanceof Error ? e.message : "Something went wrong");
+        }
       } finally {
         if (!cancelled) setPhase("idle");
       }
@@ -93,7 +114,48 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [center, sport, radiusKm, tick]);
+  }, [center, sport, radiusKm, tick, view]);
+
+  // Saved grounds view: rank just the favourites (falls back to the saved snapshot offline)
+  useEffect(() => {
+    if (view !== "saved") return;
+    if (favs.length === 0) {
+      setData(null);
+      setStaleAt(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setError(null);
+      setEmpty(false);
+      setNotice(null);
+      setStaleAt(null);
+      setPhase("air");
+      try {
+        const r = await fetchRanking(favs.slice(0, MAX_RANKED));
+        if (cancelled) return;
+        setData(r);
+        saveCache("saved", r);
+        setSelectedId(r.grounds[0]?.ground.id ?? null);
+      } catch (e) {
+        if (cancelled) return;
+        const hit = loadCache("saved");
+        if (hit) {
+          const aged = ageData(hit.data);
+          setData(aged);
+          setStaleAt(hit.savedAt);
+          setSelectedId(aged.grounds[0]?.ground.id ?? null);
+        } else {
+          setError(e instanceof Error ? e.message : "Something went wrong");
+        }
+      } finally {
+        if (!cancelled) setPhase("idle");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [view, favs, tick]);
 
   const checkHere = async () => {
     if (!center) return;
@@ -151,7 +213,10 @@ export default function Home() {
               <circle cx="22" cy="10" r="3.2" fill="currentColor" />
             </svg>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <PwaClient />
+            <ThemeToggle />
+          </div>
         </header>
 
         <section className="pb-10 pt-12 sm:pb-14 sm:pt-20 lg:pt-28">
@@ -219,7 +284,16 @@ export default function Home() {
           </section>
         </Reveal>
 
-        {!center && (
+        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="View">
+          <button type="button" className="chip" data-on={view === "nearby"} aria-pressed={view === "nearby"} onClick={() => setView("nearby")}>
+            Nearby grounds
+          </button>
+          <button type="button" className="chip" data-on={view === "saved"} aria-pressed={view === "saved"} onClick={() => setView("saved")}>
+            ★ Saved ({favs.length})
+          </button>
+        </div>
+
+        {!center && view === "nearby" && (
           <Reveal delay={120} className="mt-10">
             <p className="mx-auto max-w-lg rounded-[1.75rem] border border-dashed border-line p-8 text-center text-soft">
               Tap <span className="font-semibold text-ink">Use my location</span>, or search for your city or area, to find
@@ -270,13 +344,28 @@ export default function Home() {
           </Reveal>
         )}
 
-        {data && !loading && center && (
+        {view === "saved" && favs.length === 0 && (
+          <Reveal className="mt-6">
+            <p className="mx-auto max-w-lg rounded-[1.75rem] border border-dashed border-line p-8 text-center text-soft">
+              No saved grounds yet. Tap <span className="font-semibold text-ink">Save</span> on any ground to keep it here.
+            </p>
+          </Reveal>
+        )}
+
+        {data && !loading && (center || view === "saved") && (
           <section className="mt-10 space-y-8 sm:mt-14">
+            {staleAt && (
+              <p role="status" className="animate-rise rounded-2xl border border-caution/50 bg-glass-strong px-4 py-3 text-sm text-ink backdrop-blur-xl">
+                <span className="font-semibold text-caution">{online ? "Couldn’t reach the server." : "You’re offline."}</span>{" "}
+                Showing saved readings from {timeAgo((Date.now() - staleAt) / 60_000)} ({clock(staleAt)}). The ages below
+                already include that time. Reconnect and tap Refresh data for current air quality.
+              </p>
+            )}
             <Reveal>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p
                   className={`inline-flex items-center gap-2.5 rounded-full border border-line bg-glass px-4 py-2 text-xs font-medium backdrop-blur-xl ${
-                    data.dataSource === "mock" ? "text-caution" : "text-go"
+                    data.dataSource === "mock" || staleAt ? "text-caution" : "text-go"
                   }`}
                 >
                   <span className="relative flex h-2 w-2">
@@ -284,19 +373,19 @@ export default function Home() {
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-current" />
                   </span>
                   <span>
-                    {data.dataSource === "mock" ? "Demo data." : "Live station data."}
+                    {staleAt ? "Saved readings." : data.dataSource === "mock" ? "Demo data." : "Live station data."}
                     {data.lastRefreshAt
                       ? ` Checked for new readings ${timeAgo((data.generatedAt - data.lastRefreshAt) / 60_000)}.`
                       : ""}
                   </span>
                 </p>
-                <button type="button" onClick={onRefresh} disabled={refreshing} className="btn btn-ghost">
+                <button type="button" onClick={onRefresh} disabled={refreshing || !online} className="btn btn-ghost">
                   {refreshing ? "Refreshing…" : "Refresh data"}
                 </button>
               </div>
             </Reveal>
 
-            {data.grounds.length > 0 && (
+            {center && view === "nearby" && data.grounds.length > 0 && (
               <Reveal delay={80}>
                 <NearbyMap center={center} grounds={data.grounds} selectedId={selectedId} onSelect={select} />
               </Reveal>
@@ -316,6 +405,8 @@ export default function Home() {
                   now={data.generatedAt}
                   selected={g.ground.id === selectedId}
                   onSelect={() => setSelectedId(g.ground.id)}
+                  isFav={isFav(g.ground.id)}
+                  onToggleFav={() => toggle(g.ground)}
                 />
               ))}
             </ol>

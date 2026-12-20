@@ -11,9 +11,37 @@ const body = localFont({
   display: "swap",
 });
 
+// iOS launch screens: [pixel width, pixel height, CSS width, CSS height, pixel ratio].
+// Keep in sync with SPLASH in scripts/make-icons.mjs.
+const STARTUP = (
+  [
+    [1320, 2868, 440, 956, 3],
+    [1206, 2622, 402, 874, 3],
+    [1290, 2796, 430, 932, 3],
+    [1179, 2556, 393, 852, 3],
+    [1284, 2778, 428, 926, 3],
+    [1170, 2532, 390, 844, 3],
+    [1242, 2688, 414, 896, 3],
+    [1125, 2436, 375, 812, 3],
+    [828, 1792, 414, 896, 2],
+    [750, 1334, 375, 667, 2],
+  ] as const
+).map(([w, h, cw, ch, r]) => ({
+  url: `/splash/splash-${w}x${h}.png`,
+  media: `(device-width: ${cw}px) and (device-height: ${ch}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait)`,
+}));
+
 export const metadata: Metadata = {
   title: "Open Skies",
   description: "Pick the cleanest practice ground and time during winter smog, with honest data confidence.",
+  applicationName: "Open Skies",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  appleWebApp: { capable: true, title: "Open Skies", statusBarStyle: "default", startupImage: STARTUP },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

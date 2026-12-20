@@ -3,7 +3,7 @@ import type { Ground } from "@shared/types";
 import { acquireGate, getCachedSearch, putCachedSearch } from "../db/search-cache";
 import { json } from "./http";
 
-const USER_AGENT = "ClearAirWindow/1.0 (hackathon demo; air-quality planner for cricket practice)";
+const USER_AGENT = "OpenSkies/1.0 (hackathon demo; air-quality planner for cricket practice)";
 const CACHE_MAX_AGE_MS = 30 * 24 * 3600_000;
 
 type NominatimHit = { lat: string; lon: string; name?: string; display_name: string };

@@ -1,4 +1,4 @@
-export const TABLE_NAME = process.env.TABLE_NAME ?? "ClearAirWindow";
+export const TABLE_NAME = process.env.TABLE_NAME ?? "OpenSkies";
 
 // Single-table key design (see README): every access pattern is one partition read.
 export const key = {

@@ -46,11 +46,15 @@ export default function GroundCard({
   now,
   selected,
   onSelect,
+  isFav,
+  onToggleFav,
 }: {
   g: GroundSummary;
   now: number;
   selected: boolean;
   onSelect: () => void;
+  isFav: boolean;
+  onToggleFav: () => void;
 }) {
   const v = verdictFor(g.nowAqi);
   const cat = aqiCategory(g.nowAqi);
@@ -114,6 +118,17 @@ export default function GroundCard({
         </p>
 
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
+          <button
+            type="button"
+            aria-pressed={isFav}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFav();
+            }}
+            className="text-accent"
+          >
+            {isFav ? "★ Saved" : "☆ Save"}
+          </button>
           <a
             href={viewOnMapsUrl(g.ground.lat, g.ground.lon)}
             target="_blank"
