@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { searchPlaces } from "@/lib/api";
 import type { Ground } from "@shared/types";
 
+export type LocationSource = "device" | "search";
+
 export default function PlaceSearch({
   onAdd,
   disabled,
   autoLocate = false,
 }: {
-  onAdd: (p: Ground) => void;
+  onAdd: (p: Ground, source: LocationSource) => void;
   disabled: boolean;
   autoLocate?: boolean;
 }) {
@@ -32,6 +34,8 @@ export default function PlaceSearch({
       const r = await searchPlaces(q);
       setResults(r);
       if (r.length === 0) setMsg("No places found in India. Try a nearby landmark or area name.");
+      else if (r.length > 1)
+        setMsg(`Found ${r.length} matching places — pick the closest one to be precise.`);
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Search failed");
     } finally {
@@ -40,7 +44,7 @@ export default function PlaceSearch({
   };
 
   const pick = (p: Ground) => {
-    onAdd(p);
+    onAdd(p, "search");
     setResults(null);
     setQ("");
     setMsg(null);
@@ -57,13 +61,19 @@ export default function PlaceSearch({
       (pos) => {
         const { latitude: lat, longitude: lon } = pos.coords;
         setLocating(false);
-        pick({
-          id: `p_${lat.toFixed(3)}_${lon.toFixed(3)}`,
-          name: "My location",
-          area: `${lat.toFixed(3)}, ${lon.toFixed(3)}`,
-          lat,
-          lon,
-        });
+        onAdd(
+          {
+            id: `p_${lat.toFixed(3)}_${lon.toFixed(3)}`,
+            name: "My location",
+            area: `${lat.toFixed(3)}, ${lon.toFixed(3)}`,
+            lat,
+            lon,
+          },
+          "device"
+        );
+        setResults(null);
+        setQ("");
+        setMsg(null);
       },
       (err) => {
         setLocating(false);
@@ -84,13 +94,12 @@ export default function PlaceSearch({
   }, []);
 
   return (
-    <div className="space-y-2">
-      <button
-        type="button"
-        onClick={locate}
-        disabled={disabled || locating}
-        className="w-full rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
-      >
+    <div className="space-y-3">
+      <button type="button" onClick={locate} disabled={disabled || locating} className="btn btn-solid w-full sm:w-auto">
+        <svg viewBox="0 0 24 24" className={`h-4 w-4 ${locating ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="12" cy="12" r="3.2" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" strokeLinecap="round" />
+        </svg>
         {locating ? "Detecting your location…" : "Use my location"}
       </button>
 
@@ -101,26 +110,26 @@ export default function PlaceSearch({
           placeholder="…or search a city, area or campus (e.g. Thalassery)"
           disabled={disabled}
           maxLength={80}
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-50"
+          className="min-w-0 flex-1 rounded-full border border-line bg-glass-strong px-5 py-3 text-sm text-ink outline-none backdrop-blur-xl transition-[border-color,box-shadow] duration-300 placeholder:text-mute focus:border-accent focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_22%,transparent)] disabled:opacity-50"
         />
-        <button
-          type="submit"
-          disabled={disabled || busy}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:opacity-40"
-        >
+        <button type="submit" disabled={disabled || busy} className="btn btn-ghost">
           {busy ? "Searching…" : "Search"}
         </button>
       </form>
 
-      {msg && <p className="text-sm text-amber-700">{msg}</p>}
+      {msg && <p className="animate-rise text-sm text-caution">{msg}</p>}
 
       {results && results.length > 0 && (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <ul className="glass animate-rise divide-y divide-[var(--line)] overflow-hidden rounded-[1.5rem]">
           {results.map((p) => (
             <li key={p.id}>
-              <button type="button" onClick={() => pick(p)} className="w-full px-3 py-2 text-left hover:bg-sky-50">
-                <span className="block text-sm font-medium text-slate-900">{p.name}</span>
-                <span className="block truncate text-xs text-slate-500">{p.area}</span>
+              <button
+                type="button"
+                onClick={() => pick(p)}
+                className="w-full px-5 py-3 text-left transition-[background-color,padding] duration-500 ease-expo hover:bg-glass-strong hover:pl-7"
+              >
+                <span className="block text-sm font-semibold text-ink">{p.name}</span>
+                <span className="block truncate text-xs text-mute">{p.area}</span>
               </button>
             </li>
           ))}

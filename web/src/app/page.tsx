@@ -4,12 +4,16 @@ import { useCallback, useEffect, useState } from "react";
 import ComparisonTable from "@/components/ComparisonTable";
 import GroundCard from "@/components/GroundCard";
 import NearbyMap from "@/components/NearbyMap";
-import PlaceSearch from "@/components/PlaceSearch";
+import PlaceSearch, { type LocationSource } from "@/components/PlaceSearch";
+import ThemeToggle from "@/components/ThemeToggle";
+import Reveal from "@/components/Reveal";
+import SkyBackdrop, { type SkyMood } from "@/components/SkyBackdrop";
+import { verdictFor } from "@shared/aqi";
 import { fetchNearby, fetchRanking, refreshData, type Sport } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import type { Ground, RankingResponse } from "@shared/types";
 
-type Center = { lat: number; lon: number; name: string };
+type Center = { lat: number; lon: number; name: string; source: LocationSource };
 
 const SPORTS: { id: Sport; label: string }[] = [
   { id: "cricket", label: "Cricket" },
@@ -18,7 +22,7 @@ const SPORTS: { id: Sport; label: string }[] = [
   { id: "any", label: "Any sports ground" },
 ];
 const RADII = [2, 5, 10, 20];
-const STORAGE_KEY = "caw:center";
+const STORAGE_KEY = "openskies:center";
 const MAX_RANKED = 20;
 
 export default function Home() {
@@ -40,14 +44,17 @@ export default function Home() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const c = JSON.parse(raw) as Center;
-      if (Number.isFinite(c.lat) && Number.isFinite(c.lon)) setCenter(c);
+      if (Number.isFinite(c.lat) && Number.isFinite(c.lon)) {
+        // locations saved before "source" existed were always a search pick
+        setCenter({ ...c, source: c.source === "device" ? "device" : "search" });
+      }
     } catch {
       /* storage unavailable: fine */
     }
   }, []);
 
-  const pickCenter = useCallback((p: Ground) => {
-    const c = { lat: p.lat, lon: p.lon, name: p.name };
+  const pickCenter = useCallback((p: Ground, source: LocationSource) => {
+    const c: Center = { lat: p.lat, lon: p.lon, name: p.name, source };
     setCenter(c);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(c));
@@ -127,159 +134,221 @@ export default function Home() {
 
   const loading = phase !== "idle";
 
+  // Presentation only: the sky dulls as the selected ground's air gets worse.
+  const selectedGround = data?.grounds.find((g) => g.ground.id === selectedId) ?? data?.grounds[0];
+  const verdictLabel = selectedGround && !loading ? verdictFor(selectedGround.nowAqi).label : "Go";
+  const mood: SkyMood = verdictLabel === "No-go" ? "smog" : verdictLabel === "Caution" ? "haze" : "clear";
+
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-      <header>
-        <h1 className="text-3xl font-bold text-slate-900">Clear Air Window</h1>
-        <p className="mt-1 text-slate-600">
-          Find sports grounds near you and see whether the air is good to play in, now and over the next 24 hours.
-        </p>
-      </header>
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">Where are you?</h2>
-        <PlaceSearch onAdd={pickCenter} disabled={false} />
-        {center && (
-          <p className="text-sm text-slate-600">
-            Showing grounds near <span className="font-medium">{center.name}</span>
-          </p>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          {SPORTS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSport(s.id)}
-              className={`rounded-full border px-3 py-1 text-sm ${
-                sport === s.id ? "border-sky-600 bg-sky-600 text-white" : "border-slate-300 bg-white text-slate-700"
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-          <span>Within</span>
-          {RADII.map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setRadiusKm(r)}
-              className={`rounded-full border px-3 py-1 ${
-                radiusKm === r ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700"
-              }`}
-            >
-              {r} km
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {!center && (
-        <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-500">
-          Tap <span className="font-medium">Use my location</span>, or search for your city or area, to find
-          grounds near you.
-        </p>
-      )}
-
-      {loading && (
-        <p className="animate-pulse text-slate-500">
-          {phase === "grounds"
-            ? "Finding grounds on the map… (the first lookup in a new area can take a few seconds)"
-            : "Checking air quality…"}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">
-          {error}
-        </p>
-      )}
-      {notice && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">{notice}</p>}
-
-      {empty && !loading && center && (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-slate-800">
-            No {sport === "any" ? "sports grounds" : `${sport} grounds`} are mapped within {radiusKm} km in
-            OpenStreetMap.
-          </p>
-          <p className="text-sm text-slate-600">
-            Try &quot;Any sports ground&quot; or a larger radius, or check the air right where you are.
-          </p>
-          <button
-            type="button"
-            onClick={checkHere}
-            className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white"
-          >
-            Check air quality at this spot
-          </button>
-        </div>
-      )}
-
-      {data && !loading && center && (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p
-              className={`rounded-lg px-3 py-2 text-xs ${
-                data.dataSource === "mock" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"
-              }`}
-            >
-              {data.dataSource === "mock" ? "Demo data." : "Live station data."}
-              {data.lastRefreshAt
-                ? ` Checked for new readings ${timeAgo((data.generatedAt - data.lastRefreshAt) / 60_000)}.`
-                : ""}
-            </p>
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={refreshing}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 disabled:opacity-40"
-            >
-              {refreshing ? "Refreshing…" : "Refresh data"}
-            </button>
+    <>
+      <SkyBackdrop mood={mood} />
+      <main className="relative mx-auto max-w-6xl px-5 pb-20 sm:px-8">
+        <header className="flex items-center justify-between pt-6 sm:pt-8">
+          <div className="flex items-center gap-2.5" aria-hidden="true">
+            <svg viewBox="0 0 32 32" className="h-7 w-7">
+              <circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M1 20c5-4 9-4 15 0s10 4 15 0" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="22" cy="10" r="3.2" fill="currentColor" />
+            </svg>
           </div>
+          <ThemeToggle />
+        </header>
 
-          {data.grounds.length > 0 && (
-            <NearbyMap center={center} grounds={data.grounds} selectedId={selectedId} onSelect={select} />
-          )}
-
-          {data.unavailable.length > 0 && (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
-              No air-quality data at all for: {data.unavailable.join(", ")}.
-            </p>
-          )}
-
-          <ol className="space-y-3">
-            {data.grounds.map((g) => (
-              <GroundCard
-                key={g.ground.id}
-                g={g}
-                now={data.generatedAt}
-                selected={g.ground.id === selectedId}
-                onSelect={() => setSelectedId(g.ground.id)}
-              />
-            ))}
-          </ol>
-
-          <details className="rounded-xl border border-slate-200 bg-white p-3">
-            <summary className="cursor-pointer text-sm font-medium text-slate-800">Compare all in a table</summary>
-            <div className="mt-3">
-              <ComparisonTable grounds={data.grounds} now={data.generatedAt} />
-            </div>
-          </details>
-
-          <p className="text-xs text-slate-500">
-            Grounds are sorted best-first for right now, with a penalty for low-confidence readings so a distant
-            or stale station cannot win by looking clean. Estimates combine a model forecast with the latest
-            station reading and are a planning aid, not medical advice.
+        <section className="pb-10 pt-12 sm:pb-14 sm:pt-20 lg:pt-28">
+          <h1 className="display text-[clamp(5.2rem,24vw,18rem)] text-ink">
+            <span className="mask">
+              <span style={{ animationDelay: "120ms" }}>Open</span>
+            </span>
+            <span className="mask">
+              <span style={{ animationDelay: "260ms" }}>Skies</span>
+            </span>
+          </h1>
+          <p
+            className="mt-8 max-w-md animate-rise text-base leading-relaxed text-soft sm:mt-10 sm:text-lg lg:ml-auto lg:-mt-10"
+            style={{ animationDelay: "700ms" }}
+          >
+            Find sports grounds near you and see whether the air is good to play in, now and over the next 24 hours.
           </p>
         </section>
-      )}
 
-      <footer className="border-t border-slate-200 pt-4 text-xs text-slate-400">
-        Grounds and place search: © OpenStreetMap contributors. Station data: OpenAQ. Forecast: Copernicus
-        Atmosphere Monitoring Service (CAMS) via Open-Meteo.com (CC BY 4.0).
-      </footer>
-    </main>
+        <Reveal>
+          <section className="glass rounded-[2rem] p-5 sm:p-8 lg:p-10">
+            <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
+              <div className="space-y-4">
+                <h2 className="display-tight text-3xl font-medium text-ink sm:text-4xl">Where are you?</h2>
+                <PlaceSearch onAdd={pickCenter} disabled={false} />
+                {center && (
+                  <p className="animate-fadeIn text-sm text-soft">
+                    {center.source === "device" ? (
+                      <>
+                        Showing grounds near <span className="font-semibold text-ink">your current location</span>
+                      </>
+                    ) : (
+                      <>
+                        Showing grounds near your selected search location:{" "}
+                        <span className="font-semibold text-ink">{center.name}</span>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-6 lg:border-l lg:border-line lg:pl-12">
+                <div className="space-y-3">
+                  <p className="text-sm font-medium text-mute">Sport</p>
+                  <div className="flex flex-wrap gap-2">
+                    {SPORTS.map((s) => (
+                      <button key={s.id} type="button" onClick={() => setSport(s.id)} data-on={sport === s.id} className="chip">
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <p className="text-sm font-medium text-mute">Within</p>
+                  <div className="flex flex-wrap gap-2">
+                    {RADII.map((r) => (
+                      <button key={r} type="button" onClick={() => setRadiusKm(r)} data-on={radiusKm === r} className="chip">
+                        {r} km
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </Reveal>
+
+        {!center && (
+          <Reveal delay={120} className="mt-10">
+            <p className="mx-auto max-w-lg rounded-[1.75rem] border border-dashed border-line p-8 text-center text-soft">
+              Tap <span className="font-semibold text-ink">Use my location</span>, or search for your city or area, to find
+              grounds near you.
+            </p>
+          </Reveal>
+        )}
+
+        <div className="space-y-3 pt-8" aria-live="polite">
+          {loading && (
+            <div className="animate-fadeIn space-y-3">
+              <p className="shimmer-text text-lg font-medium">
+                {phase === "grounds"
+                  ? "Finding grounds on the map… (the first lookup in a new area can take a few seconds)"
+                  : "Checking air quality…"}
+              </p>
+              <div className="h-px w-full overflow-hidden bg-line">
+                <div className="h-full w-1/3 animate-[drift_1.6s_ease-in-out_infinite_alternate] bg-accent" />
+              </div>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="animate-rise rounded-2xl border border-nogo/40 bg-glass-strong p-4 text-nogo backdrop-blur-xl">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="animate-rise rounded-2xl border border-line bg-glass-strong px-4 py-3 text-sm text-accent backdrop-blur-xl">
+              {notice}
+            </p>
+          )}
+        </div>
+
+        {empty && !loading && center && (
+          <Reveal className="mt-6">
+            <div className="glass space-y-4 rounded-[2rem] p-6 sm:p-8">
+              <p className="display-tight text-2xl font-medium text-ink sm:text-3xl">
+                No {sport === "any" ? "sports grounds" : `${sport} grounds`} are mapped within {radiusKm} km in
+                OpenStreetMap.
+              </p>
+              <p className="text-sm text-soft">
+                Try &quot;Any sports ground&quot; or a larger radius, or check the air right where you are.
+              </p>
+              <button type="button" onClick={checkHere} className="btn btn-solid">
+                Check air quality at this spot
+              </button>
+            </div>
+          </Reveal>
+        )}
+
+        {data && !loading && center && (
+          <section className="mt-10 space-y-8 sm:mt-14">
+            <Reveal>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p
+                  className={`inline-flex items-center gap-2.5 rounded-full border border-line bg-glass px-4 py-2 text-xs font-medium backdrop-blur-xl ${
+                    data.dataSource === "mock" ? "text-caution" : "text-go"
+                  }`}
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-60" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-current" />
+                  </span>
+                  <span>
+                    {data.dataSource === "mock" ? "Demo data." : "Live station data."}
+                    {data.lastRefreshAt
+                      ? ` Checked for new readings ${timeAgo((data.generatedAt - data.lastRefreshAt) / 60_000)}.`
+                      : ""}
+                  </span>
+                </p>
+                <button type="button" onClick={onRefresh} disabled={refreshing} className="btn btn-ghost">
+                  {refreshing ? "Refreshing…" : "Refresh data"}
+                </button>
+              </div>
+            </Reveal>
+
+            {data.grounds.length > 0 && (
+              <Reveal delay={80}>
+                <NearbyMap center={center} grounds={data.grounds} selectedId={selectedId} onSelect={select} />
+              </Reveal>
+            )}
+
+            {data.unavailable.length > 0 && (
+              <p className="rounded-2xl border border-nogo/40 bg-glass-strong px-4 py-3 text-sm text-nogo backdrop-blur-xl">
+                No air-quality data at all for: {data.unavailable.join(", ")}.
+              </p>
+            )}
+
+            <ol className="ranking">
+              {data.grounds.map((g) => (
+                <GroundCard
+                  key={g.ground.id}
+                  g={g}
+                  now={data.generatedAt}
+                  selected={g.ground.id === selectedId}
+                  onSelect={() => setSelectedId(g.ground.id)}
+                />
+              ))}
+            </ol>
+
+            <Reveal>
+              <details className="glass group rounded-[1.75rem] p-4 sm:p-5">
+                <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold text-ink">
+                  Compare all in a table
+                  <svg className="chev h-4 w-4 text-mute" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </summary>
+                <div className="details-body mt-4">
+                  <ComparisonTable grounds={data.grounds} now={data.generatedAt} />
+                </div>
+              </details>
+            </Reveal>
+
+            <Reveal>
+              <p className="max-w-2xl text-xs leading-relaxed text-mute">
+                Grounds are sorted best-first for right now, with a penalty for low-confidence readings so a distant
+                or stale station cannot win by looking clean. Estimates combine a model forecast with the latest
+                station reading and are a planning aid, not medical advice.
+              </p>
+            </Reveal>
+          </section>
+        )}
+
+        <footer className="mt-16 border-t border-line pt-5 text-xs leading-relaxed text-mute">
+          Grounds and place search: © OpenStreetMap contributors. Station data: OpenAQ. Forecast: Copernicus
+          Atmosphere Monitoring Service (CAMS) via Open-Meteo.com (CC BY 4.0).
+        </footer>
+      </main>
+    </>
   );
 }

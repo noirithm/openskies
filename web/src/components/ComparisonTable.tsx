@@ -11,34 +11,34 @@ const BASIS: Record<string, string> = {
 
 export default function ComparisonTable({ grounds, now }: { grounds: GroundSummary[]; now: number }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div data-lenis-prevent className="overflow-x-auto rounded-2xl border border-line bg-glass-strong">
       <table className="w-full min-w-[900px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <thead className="text-xs font-semibold text-mute">
           <tr>
-            <th className="px-3 py-2">Place</th>
-            <th className="px-3 py-2">Best window</th>
-            <th className="px-3 py-2">Est. AQI</th>
-            <th className="px-3 py-2">Confidence</th>
-            <th className="px-3 py-2">Basis</th>
-            <th className="px-3 py-2">Station used</th>
-            <th className="px-3 py-2">Distance</th>
-            <th className="px-3 py-2">Last reported</th>
+            <th className="px-3 py-3">Place</th>
+            <th className="px-3 py-3">Best window</th>
+            <th className="px-3 py-3">Est. AQI</th>
+            <th className="px-3 py-3">Confidence</th>
+            <th className="px-3 py-3">Basis</th>
+            <th className="px-3 py-3">Station used</th>
+            <th className="px-3 py-3">Distance</th>
+            <th className="px-3 py-3">Last reported</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-[var(--line)]">
           {grounds.map((g) => {
             const w = g.bestWindow;
             const cat = w ? aqiCategory(w.aqi) : null;
             const modelOnly = g.method === "model-only";
             return (
               <tr key={g.ground.id} className="align-top">
-                <td className="px-3 py-3 font-medium text-slate-900">{g.ground.name}</td>
-                <td className="px-3 py-3">
+                <td className="px-3 py-3 font-semibold text-ink">{g.ground.name}</td>
+                <td className="px-3 py-3 text-soft">
                   {w ? `${dayLabel(w.start, now)} ${clock(w.start)}–${clock(w.end)}` : "—"}
                 </td>
                 <td className="px-3 py-3">
                   {w && cat && (
-                    <span className={`rounded-md px-2 py-0.5 font-semibold ${cat.cls}`}>
+                    <span className={`rounded-full px-2.5 py-0.5 font-semibold ${cat.cls}`}>
                       {w.aqi} · {cat.label}
                     </span>
                   )}
@@ -46,13 +46,13 @@ export default function ComparisonTable({ grounds, now }: { grounds: GroundSumma
                 <td className="px-3 py-3">
                   <ConfidenceBadge level={w?.confidence ?? g.confidence} score={w?.confidenceScore ?? g.confidenceScore} />
                 </td>
-                <td className="px-3 py-3 text-xs text-slate-600">{BASIS[g.method]}</td>
-                <td className="px-3 py-3">{g.station.name}</td>
-                <td className="px-3 py-3">{g.station.distanceKm === null ? "no station in range" : `${g.station.distanceKm} km`}</td>
-                <td className="px-3 py-3">
+                <td className="px-3 py-3 text-xs text-soft">{BASIS[g.method]}</td>
+                <td className="px-3 py-3 text-soft">{g.station.name}</td>
+                <td className="px-3 py-3 text-soft">{g.station.distanceKm === null ? "no station in range" : `${g.station.distanceKm} km`}</td>
+                <td className="px-3 py-3 text-soft">
                   {modelOnly ? "model run " : ""}
                   {timeAgo(g.station.ageMinutes)}
-                  <span className="block text-xs text-slate-500">{clock(g.station.measuredAt)}</span>
+                  <span className="block text-xs text-mute">{clock(g.station.measuredAt)}</span>
                 </td>
               </tr>
             );
