@@ -1,16 +1,18 @@
 export type Ground = { id: string; name: string; area: string; lat: number; lon: number };
 export type Station = { id: string; name: string; lat: number; lon: number };
-export type Reading = { stationId: string; pm25: number; measuredAt: number };
+export type Reading = { stationId: string; pm25: number; measuredAt: number; source?: string };
 
 export type Confidence = "High" | "Medium" | "Low";
+export type EstimateMethod = "station+forecast" | "station+diurnal" | "model-only";
 
 export type StationUsed = {
   stationId: string;
   name: string;
-  distanceKm: number;
+  distanceKm: number | null; // null for the model-only fallback (no station)
   measuredAt: number;
   ageMinutes: number;
   pm25: number;
+  source?: string;
 };
 
 export type GroundAssessment = {
@@ -20,8 +22,9 @@ export type GroundAssessment = {
   confidenceScore: number;
   distancePenalty: number;
   agePenalty: number;
+  method: EstimateMethod;
   station: StationUsed;
-  nearest: { name: string; distanceKm: number; ageMinutes: number | null };
+  nearest: { name: string; distanceKm: number | null; ageMinutes: number | null };
   usedNearest: boolean;
 };
 
@@ -38,6 +41,8 @@ export type PracticeWindow = {
   confidenceScore: number;
   distancePenalty: number;
   agePenalty: number;
+  forecastPenalty: number;
+  method: EstimateMethod;
   station: StationUsed;
 };
 

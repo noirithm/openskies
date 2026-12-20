@@ -1,8 +1,7 @@
-import { GROUNDS } from "@shared/data/grounds";
 import { getMockReadings } from "@shared/data/mockReadings";
 import { STATIONS } from "@shared/data/stations";
 import { rankGrounds } from "@shared/ranking";
-import type { RankingResponse } from "@shared/types";
+import type { Ground, RankingResponse } from "@shared/types";
 
 const API = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 
@@ -20,15 +19,31 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export async function fetchRanking(groundIds: string[]): Promise<RankingResponse> {
+export async function fetchRanking(places: Ground[]): Promise<RankingResponse> {
   if (!API) {
-    // Local mock mode (no NEXT_PUBLIC_API_URL)
+    // Local mock mode (no NEXT_PUBLIC_API_URL): only the seeded Delhi stations exist
     await new Promise((r) => setTimeout(r, 400));
     const now = Date.now();
-    const result = rankGrounds(groundIds, GROUNDS, STATIONS, getMockReadings(now), now);
+    const result = rankGrounds(
+      places.map((p) => p.id),
+      places,
+      STATIONS,
+      getMockReadings(now),
+      now
+    );
     return { ...result, dataSource: "mock", lastRefreshAt: now };
   }
-  return http<RankingResponse>(`/rank?grounds=${encodeURIComponent(groundIds.join(","))}`);
+  return http<RankingResponse>("/rank", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ places }),
+  });
+}
+
+export async function searchPlaces(query: string): Promise<Ground[]> {
+  if (!API) throw new Error("Place search needs the live API (set NEXT_PUBLIC_API_URL).");
+  const r = await http<{ places: Ground[] }>(`/search?q=${encodeURIComponent(query.trim())}`);
+  return r.places;
 }
 
 export async function refreshData(): Promise<RefreshResult> {

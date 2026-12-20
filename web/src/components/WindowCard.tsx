@@ -1,4 +1,4 @@
-import { aqiCategory } from "@shared/aqi";
+import { aqiCategory, verdictFor } from "@shared/aqi";
 import { clock, dayLabel } from "@/lib/format";
 import type { GroundSummary, PracticeWindow } from "@shared/types";
 import ConfidenceBadge from "./ConfidenceBadge";
@@ -14,6 +14,7 @@ export default function WindowCard({
   now: number;
 }) {
   const cat = aqiCategory(w.aqi);
+  const verdict = verdictFor(w.aqi);
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
@@ -30,13 +31,19 @@ export default function WindowCard({
         </div>
         <ConfidenceBadge level={w.confidence} score={w.confidenceScore} />
       </div>
+
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className={`rounded-md px-2 py-1 text-xs font-bold uppercase tracking-wide ${verdict.cls}`}>
+          {verdict.label}
+        </span>
         <span className={`rounded-md px-2 py-1 text-sm font-semibold ${cat.cls}`}>
           Est. AQI {w.aqi} · {cat.label}
         </span>
         <span className="text-xs text-slate-500">risk-adjusted score {w.riskAdjustedAqi}</span>
       </div>
-      <StationInfo a={summary} />
+      <p className="mt-2 text-sm text-slate-700">{verdict.advice}</p>
+
+      <StationInfo a={summary} w={w} />
     </li>
   );
 }

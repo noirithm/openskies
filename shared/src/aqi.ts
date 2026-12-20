@@ -29,3 +29,15 @@ export function pm25ToAqi(pm25: number): number {
   }
   return 500;
 }
+
+export type Verdict = { label: "Go" | "Caution" | "Avoid"; cls: string; advice: string };
+
+// Simple, actionable guidance for training. General information, not medical advice.
+export function verdictFor(aqi: number): Verdict {
+  if (aqi <= 100) return { label: "Go", cls: "bg-emerald-600 text-white", advice: "Good to train." };
+  if (aqi <= 200)
+    return { label: "Go", cls: "bg-emerald-600 text-white", advice: "Fine for most players. Anyone with asthma should take it easy." };
+  if (aqi <= 300)
+    return { label: "Caution", cls: "bg-amber-500 text-white", advice: "Keep it short and light. Skip hard conditioning." };
+  return { label: "Avoid", cls: "bg-red-600 text-white", advice: "Avoid outdoor training. Move indoors if you can." };
+}

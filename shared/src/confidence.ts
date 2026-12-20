@@ -1,6 +1,10 @@
 import type { Confidence } from "./types";
 
 export const MAX_STATION_RADIUS_KM = 30;
+export const MODEL_ONLY_SCORE = 30; // model-only estimates are always Low
+
+export const levelFromScore = (score: number): Confidence =>
+  score >= 70 ? "High" : score >= 40 ? "Medium" : "Low";
 
 // 0-3 km: gentle. 3-5 km: steeper. >5 km: heavy, capped at 85 (beyond ~12 km can never be better than Low).
 export function distancePenalty(km: number): number {
@@ -16,10 +20,15 @@ export function agePenalty(minutes: number): number {
   return Math.min(60, 15 + ((minutes - 120) / 60) * 15);
 }
 
+// Forecasts get less certain further out; the daily-pattern fallback is weaker than the model.
+export function forecastPenalty(hoursAhead: number, usingFallbackPattern: boolean): number {
+  const horizon = Math.min(15, Math.max(0, hoursAhead - 6) * 0.8);
+  return Math.round(horizon + (usingFallbackPattern ? 8 : 0));
+}
+
 export function scoreConfidence(distanceKm: number, ageMinutes: number) {
   const dp = distancePenalty(distanceKm);
   const ap = agePenalty(ageMinutes);
   const score = Math.max(0, Math.round(100 - dp - ap));
-  const level: Confidence = score >= 70 ? "High" : score >= 40 ? "Medium" : "Low";
-  return { score, level, distancePenalty: Math.round(dp), agePenalty: Math.round(ap) };
+  return { score, level: levelFromScore(score), distancePenalty: Math.round(dp), agePenalty: Math.round(ap) };
 }
