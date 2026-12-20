@@ -53,14 +53,16 @@ export class ClearWindowStack extends Stack {
       });
 
     const groundsFn = makeFn("GroundsFn", "grounds.ts");
-    // rank may discover stations for a brand-new place (cached), so it needs the key and write access
-    const rankFn = makeFn("RankFn", "rank.ts", 25, openAqEnv);
+    // rank only reads the cache (plus cached model forecasts); /nearby discovers stations and map grounds
+    const rankFn = makeFn("RankFn", "rank.ts", 20);
+    const nearbyFn = makeFn("NearbyFn", "nearby.ts", 28, openAqEnv);
     const searchFn = makeFn("SearchFn", "search.ts");
-    const refreshFn = makeFn("RefreshFn", "refresh.ts", 60, { DATA_SOURCE: dataSource, ...openAqEnv });
+    const refreshFn = makeFn("RefreshFn", "refresh.ts", 90, { DATA_SOURCE: dataSource, ...openAqEnv });
 
     table.grantReadData(groundsFn);
     table.grantReadWriteData(rankFn);
     table.grantReadWriteData(searchFn);
+    table.grantReadWriteData(nearbyFn);
     table.grantReadWriteData(refreshFn);
 
     // Keep the cache warm: refresh every 30 minutes. Users never trigger per-request external calls.
@@ -95,6 +97,11 @@ export class ClearWindowStack extends Stack {
       path: "/search",
       methods: [apigw.HttpMethod.GET],
       integration: new HttpLambdaIntegration("SearchIntegration", searchFn),
+    });
+    api.addRoutes({
+      path: "/nearby",
+      methods: [apigw.HttpMethod.GET],
+      integration: new HttpLambdaIntegration("NearbyIntegration", nearbyFn),
     });
     api.addRoutes({
       path: "/refresh",

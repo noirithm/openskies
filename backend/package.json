@@ -8,7 +8,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "test:local": "tsx scripts/local-test.ts",
     "db:map": "tsx --env-file-if-exists=.env scripts/map-stations.ts",
-    "db:refresh": "DATA_SOURCE=openaq tsx --env-file-if-exists=.env scripts/refresh.ts"
+    "db:refresh": "DATA_SOURCE=openaq tsx --env-file-if-exists=.env scripts/refresh.ts",
+    "warm": "tsx scripts/warm-nearby.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1194.0",

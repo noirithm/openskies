@@ -3,11 +3,10 @@ import { forecastCell, type Forecast } from "@shared/forecast";
 import { rankGrounds, type ForecastLookup } from "@shared/ranking";
 import type { Ground } from "@shared/types";
 import { getRefreshStatus, listGrounds, listLatestReadings, listStations } from "../db/repo";
-import { ensureCoverage } from "../ingest/discover";
 import { ensureForecast } from "../ingest/forecast";
 import { json } from "./http";
 
-const MAX_PLACES = 4;
+const MAX_PLACES = 30;
 const inIndia = (lat: number, lon: number) => lat >= 6 && lat <= 37.5 && lon >= 68 && lon <= 97.5;
 
 function parsePlaces(body: string | undefined): Ground[] | string {
@@ -33,19 +32,22 @@ function parsePlaces(body: string | undefined): Ground[] | string {
     const id = String(o.id ?? "").replace(/[^\w.-]/g, "").slice(0, 40) || `p_${lat.toFixed(3)}_${lon.toFixed(3)}`;
     if (seen.has(id)) continue;
     seen.add(id);
+    const dist = Number(o.distanceKm);
     out.push({
       id,
       name: String(o.name ?? "").trim().slice(0, 80) || "Custom location",
       area: String(o.area ?? "").trim().slice(0, 80),
       lat,
       lon,
+      sport: typeof o.sport === "string" ? o.sport.slice(0, 30) : undefined,
+      distanceKm: Number.isFinite(dist) ? dist : undefined,
     });
   }
   return out;
 }
 
-// Reads the DynamoDB cache. The only outside calls are one-off, cached lookups for a place nobody
-// has asked about recently: station discovery (OpenAQ) and the model forecast (Open-Meteo).
+// Reads the DynamoDB cache. The only outside call is a one-off, cached model-forecast lookup
+// for an area nobody has asked about recently.
 export const handler = async (event: APIGatewayProxyEventV2) => {
   try {
     let places: Ground[];
@@ -67,17 +69,15 @@ export const handler = async (event: APIGatewayProxyEventV2) => {
       places = ids.map((id) => catalog.find((g) => g.id === id)!);
     }
 
-    // Neither lookup may break ranking: both fall back to whatever is cached.
+    // One forecast lookup per ~25 km cell, not per ground. Never breaks ranking.
+    const cells = new Map<string, { lat: number; lon: number }>();
+    for (const p of places) cells.set(forecastCell(p.lat, p.lon).id, { lat: p.lat, lon: p.lon });
     const forecasts = new Map<string, Forecast>();
     await Promise.all(
-      places.map((p) =>
-        Promise.all([
-          ensureCoverage(p.lat, p.lon).catch((err) => console.warn("coverage failed", p.id, err)),
-          ensureForecast(p.lat, p.lon).then((f) => {
-            if (f) forecasts.set(forecastCell(p.lat, p.lon).id, f);
-          }),
-        ])
-      )
+      [...cells.entries()].map(async ([id, c]) => {
+        const f = await ensureForecast(c.lat, c.lon);
+        if (f) forecasts.set(id, f);
+      })
     );
     const forecastFor: ForecastLookup = (lat, lon) => forecasts.get(forecastCell(lat, lon).id) ?? null;
 

@@ -13,6 +13,6 @@ const app = new cdk.App();
 new ClearWindowStack(app, "ClearWindowStack", {
   env: {
     account: process.env.CDK_DEFAULT_ACCOUNT,
-    region: process.env.CDK_DEFAULT_REGION ?? "ap-southeast-2",
+    region: "ap-southeast-2", // the only region this AWS organization allows
   },
 });

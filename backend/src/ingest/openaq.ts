@@ -6,7 +6,8 @@ import type { ReadingSource } from "./source";
 const BASE = "https://api.openaq.org/v3";
 const PM25_PARAMETER_ID = 2;
 const MATCH_RADIUS_M = 3000;
-const BATCH_SIZE = 8;
+const BATCH_SIZE = 10;
+const BATCH_DELAY_MS = 1500;
 const MAX_STATION_SILENCE_MS = 14 * 24 * 3600_000; // ignore stations silent for 2 weeks
 
 type OaqSensor = { id: number; parameter: { id: number; name: string } };
@@ -112,6 +113,7 @@ export const openAqSource: ReadingSource = {
     let failed = stations.length - mapped.length; // unmapped stations keep their cached value
 
     for (let i = 0; i < mapped.length; i += BATCH_SIZE) {
+      if (i > 0) await new Promise((r) => setTimeout(r, BATCH_DELAY_MS));
       const batch = mapped.slice(i, i + BATCH_SIZE); // small batches: gentle on OpenAQ limits
       const results = await Promise.allSettled(
         batch.map((s) => fetchLatestPm25(s.openaqLocationId!, s.pm25SensorId!))
@@ -131,3 +133,31 @@ export const openAqSource: ReadingSource = {
     return { readings, failed };
   },
 };
+
+// Stations inside a bounding box (used to build real coverage around an area).
+export async function findPm25LocationsInBox(
+  minLon: number,
+  minLat: number,
+  maxLon: number,
+  maxLat: number,
+  limit = 500
+) {
+  const data = await get<OaqList<OaqLocation>>("/locations", {
+    bbox: [minLon, minLat, maxLon, maxLat].map((n) => n.toFixed(4)).join(","),
+    parameters_id: PM25_PARAMETER_ID,
+    limit,
+  });
+  return data.results.flatMap((loc) => {
+    const sensor = loc.sensors?.find(isPm25);
+    if (!sensor || isLongSilent(loc)) return [];
+    return [
+      {
+        locationId: loc.id,
+        sensorId: sensor.id,
+        name: loc.name ?? `Station ${loc.id}`,
+        lat: loc.coordinates.latitude,
+        lon: loc.coordinates.longitude,
+      },
+    ];
+  });
+}

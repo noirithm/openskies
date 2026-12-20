@@ -1,4 +1,4 @@
-export type Ground = { id: string; name: string; area: string; lat: number; lon: number };
+export type Ground = { id: string; name: string; area: string; lat: number; lon: number; sport?: string; distanceKm?: number };
 export type Station = { id: string; name: string; lat: number; lon: number };
 export type Reading = { stationId: string; pm25: number; measuredAt: number; source?: string };
 
@@ -46,7 +46,12 @@ export type PracticeWindow = {
   station: StationUsed;
 };
 
-export type GroundSummary = GroundAssessment & { bestWindow: PracticeWindow | null };
+export type GroundSummary = GroundAssessment & {
+  bestWindow: PracticeWindow | null;
+  nowAqi: number;
+  riskNow: number;
+  hourly: { t: number; aqi: number }[];
+};
 
 export type RankingResponse = {
   generatedAt: number;

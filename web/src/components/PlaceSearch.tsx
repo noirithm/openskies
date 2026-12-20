@@ -1,10 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { searchPlaces } from "@/lib/api";
 import type { Ground } from "@shared/types";
 
-export default function PlaceSearch({ onAdd, disabled }: { onAdd: (p: Ground) => void; disabled: boolean }) {
+export default function PlaceSearch({
+  onAdd,
+  disabled,
+  autoLocate = false,
+}: {
+  onAdd: (p: Ground) => void;
+  disabled: boolean;
+  autoLocate?: boolean;
+}) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Ground[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +48,7 @@ export default function PlaceSearch({ onAdd, disabled }: { onAdd: (p: Ground) =>
 
   const locate = () => {
     if (!navigator.geolocation) {
-      setMsg("Your browser doesn't support location.");
+      setMsg("Your browser doesn't support location. Search for your area instead.");
       return;
     }
     setLocating(true);
@@ -61,42 +69,47 @@ export default function PlaceSearch({ onAdd, disabled }: { onAdd: (p: Ground) =>
         setLocating(false);
         setMsg(
           err.code === err.PERMISSION_DENIED
-            ? "Location permission was denied. You can search for a place instead."
-            : "Couldn't get your location. Try searching instead."
+            ? "Location is blocked. Search for your city or area below, or allow location for this site."
+            : "Couldn't get your location. Search for your area instead."
         );
       },
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 }
     );
   };
 
+  // First visit: ask for the location straight away so grounds appear without any typing.
+  useEffect(() => {
+    if (autoLocate) locate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="space-y-2">
-      <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
+      <button
+        type="button"
+        onClick={locate}
+        disabled={disabled || locating}
+        className="w-full rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
+      >
+        {locating ? "Detecting your location…" : "Use my location"}
+      </button>
+
+      <form onSubmit={search} className="flex gap-2">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search a ground, campus or area (e.g. Wankhede Stadium)"
+          placeholder="…or search a city, area or campus (e.g. Thalassery)"
           disabled={disabled}
           maxLength={80}
           className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-50"
         />
-        <div className="flex gap-2">
-          <button
-            type="submit"
-            disabled={disabled || busy}
-            className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
-          >
-            {busy ? "Searching…" : "Search"}
-          </button>
-          <button
-            type="button"
-            onClick={locate}
-            disabled={disabled || locating}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:opacity-40"
-          >
-            {locating ? "Locating…" : "Use my location"}
-          </button>
-        </div>
+        <button
+          type="submit"
+          disabled={disabled || busy}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:opacity-40"
+        >
+          {busy ? "Searching…" : "Search"}
+        </button>
       </form>
 
       {msg && <p className="text-sm text-amber-700">{msg}</p>}
@@ -105,11 +118,7 @@ export default function PlaceSearch({ onAdd, disabled }: { onAdd: (p: Ground) =>
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
           {results.map((p) => (
             <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => pick(p)}
-                className="w-full px-3 py-2 text-left hover:bg-sky-50"
-              >
+              <button type="button" onClick={() => pick(p)} className="w-full px-3 py-2 text-left hover:bg-sky-50">
                 <span className="block text-sm font-medium text-slate-900">{p.name}</span>
                 <span className="block truncate text-xs text-slate-500">{p.area}</span>
               </button>
@@ -117,7 +126,6 @@ export default function PlaceSearch({ onAdd, disabled }: { onAdd: (p: Ground) =>
           ))}
         </ul>
       )}
-      <p className="text-xs text-slate-400">Place search © OpenStreetMap contributors</p>
     </div>
   );
 }

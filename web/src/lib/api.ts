@@ -1,13 +1,12 @@
-import { getMockReadings } from "@shared/data/mockReadings";
-import { STATIONS } from "@shared/data/stations";
-import { rankGrounds } from "@shared/ranking";
 import type { Ground, RankingResponse } from "@shared/types";
 
 const API = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 
+export type Sport = "cricket" | "football" | "running" | "any";
 export type RefreshResult = { skipped?: boolean; reason?: string; stationsUpdated?: number };
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!API) throw new Error("The app needs its API: set NEXT_PUBLIC_API_URL in web/.env.local");
   let res: Response;
   try {
     res = await fetch(`${API}${path}`, init);
@@ -19,20 +18,13 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+export async function fetchNearby(center: { lat: number; lon: number }, radiusKm: number, sport: Sport) {
+  const qs = `lat=${center.lat.toFixed(5)}&lon=${center.lon.toFixed(5)}&radius=${radiusKm * 1000}&sport=${sport}`;
+  const r = await http<{ grounds: Ground[] }>(`/nearby?${qs}`);
+  return r.grounds;
+}
+
 export async function fetchRanking(places: Ground[]): Promise<RankingResponse> {
-  if (!API) {
-    // Local mock mode (no NEXT_PUBLIC_API_URL): only the seeded Delhi stations exist
-    await new Promise((r) => setTimeout(r, 400));
-    const now = Date.now();
-    const result = rankGrounds(
-      places.map((p) => p.id),
-      places,
-      STATIONS,
-      getMockReadings(now),
-      now
-    );
-    return { ...result, dataSource: "mock", lastRefreshAt: now };
-  }
   return http<RankingResponse>("/rank", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -41,15 +33,10 @@ export async function fetchRanking(places: Ground[]): Promise<RankingResponse> {
 }
 
 export async function searchPlaces(query: string): Promise<Ground[]> {
-  if (!API) throw new Error("Place search needs the live API (set NEXT_PUBLIC_API_URL).");
   const r = await http<{ places: Ground[] }>(`/search?q=${encodeURIComponent(query.trim())}`);
   return r.places;
 }
 
 export async function refreshData(): Promise<RefreshResult> {
-  if (!API) {
-    await new Promise((r) => setTimeout(r, 400));
-    return { skipped: true, reason: "Demo mode: no API configured, readings are simulated." };
-  }
   return http<RefreshResult>("/refresh", { method: "POST" });
 }

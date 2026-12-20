@@ -1,8 +1,12 @@
-import { listActiveCells, listStationMappings, putReadings, putRefreshStatus } from "../db/repo";
+import { haversineKm } from "@shared/geo";
+import { listActiveCells, listStationMappings, putReadings, putRefreshStatus, type StationMapping } from "../db/repo";
+import { cellCenter } from "./discover";
 import { refreshForecasts } from "./forecast";
 import { getSource } from "./source";
 
 const ACTIVE_WINDOW_MS = 72 * 3600_000;
+const ACTIVE_RADIUS_KM = 45;
+const MAX_STATIONS_PER_RUN = 80;
 
 export async function refreshReadings(now: number = Date.now()) {
   const all = await listStationMappings();
@@ -16,8 +20,12 @@ export async function refreshReadings(now: number = Date.now()) {
     console.warn("forecast refresh failed", err);
   }
 
-  const activeCells = await listActiveCells(now - ACTIVE_WINDOW_MS);
-  const stations = all.filter((s) => !s.dynamic || (s.cell !== undefined && activeCells.has(s.cell)));
+  const centers = [...(await listActiveCells(now - ACTIVE_WINDOW_MS))].map(cellCenter);
+  const isActive = (s: StationMapping) => !s.dynamic || centers.some((c) => haversineKm(c, s) <= ACTIVE_RADIUS_KM);
+  const stations = all
+    .filter(isActive)
+    .sort((a, b) => Number(!!a.dynamic) - Number(!!b.dynamic)) // seeded stations first
+    .slice(0, MAX_STATIONS_PER_RUN);
 
   const source = getSource();
   const { readings, failed } = await source.fetchReadings(stations, now);

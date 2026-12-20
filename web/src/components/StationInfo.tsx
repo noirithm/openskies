@@ -8,13 +8,17 @@ const METHOD_LABEL: Record<EstimateMethod, string> = {
   "model-only": "Model estimate only",
 };
 
-export default function StationInfo({ a, w }: { a: GroundAssessment; w: PracticeWindow }) {
+export default function StationInfo({ a, w }: { a: GroundAssessment; w?: PracticeWindow }) {
   const { station, nearest } = a;
-  const modelOnly = a.method === "model-only";
+  const method = w?.method ?? a.method;
+  const score = w?.confidenceScore ?? a.confidenceScore;
+  const forecastPenalty = w?.forecastPenalty ?? 0;
+  const modelOnly = method === "model-only";
   const label = station.source ? SOURCE_LABEL[station.source] ?? station.source : null;
+  const nearestKnown = nearest.distanceKm !== null && nearest.distanceKm <= 100;
 
   return (
-    <div className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+    <div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
       <p>
         <span className="font-medium">{station.name}</span>
         {station.distanceKm !== null && <> · {station.distanceKm} km away</>} ·{" "}
@@ -32,17 +36,17 @@ export default function StationInfo({ a, w }: { a: GroundAssessment; w: Practice
           </span>
         )}
       </p>
-      <p className="mt-1 text-xs text-slate-500">Basis: {METHOD_LABEL[w.method]}</p>
+      <p className="mt-1 text-xs text-slate-500">Basis: {METHOD_LABEL[method]}</p>
 
       {modelOnly ? (
         <p className="mt-1 text-xs text-amber-700">
           No station within 30 km reports PM2.5 here
-          {nearest.distanceKm !== null && ` (nearest: ${nearest.name}, ${nearest.distanceKm} km)`}. This is a
-          coarse model estimate, so confidence is capped at Low.
+          {nearestKnown ? ` (nearest known: ${nearest.name}, ${nearest.distanceKm} km)` : ""}. This is a coarse
+          model estimate, so confidence is capped at Low.
         </p>
       ) : (
         <>
-          {!a.usedNearest && (
+          {!a.usedNearest && nearestKnown && (
             <p className="mt-1 text-xs text-amber-700">
               Nearest station is {nearest.name} ({nearest.distanceKm} km),{" "}
               {nearest.ageMinutes === null
@@ -52,8 +56,8 @@ export default function StationInfo({ a, w }: { a: GroundAssessment; w: Practice
             </p>
           )}
           <p className="mt-1 text-xs text-slate-500">
-            Confidence {w.confidenceScore} = 100 − {w.distancePenalty} (distance) − {w.agePenalty} (data age) −{" "}
-            {w.forecastPenalty} (forecast)
+            Confidence {score} = 100 − {a.distancePenalty} (distance) − {a.agePenalty} (data age) −{" "}
+            {forecastPenalty} (forecast)
           </p>
         </>
       )}

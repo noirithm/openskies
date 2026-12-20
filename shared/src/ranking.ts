@@ -200,6 +200,23 @@ function buildWindows(a: GroundAssessment, now: number, plan: Estimator): Practi
   return out;
 }
 
+function nowEstimate(plan: Estimator, now: number): number | null {
+  const pm = plan.est(now);
+  return pm === null ? null : pm25ToAqi(pm);
+}
+
+// AQI for each of the next 24 hours (IST hour boundaries), sampled mid-hour.
+function hourlyOutlook(plan: Estimator, now: number): { t: number; aqi: number }[] {
+  const start = Math.floor((now + IST_OFFSET) / HOUR) * HOUR - IST_OFFSET;
+  const out: { t: number; aqi: number }[] = [];
+  for (let i = 0; i < 24; i++) {
+    const t = start + i * HOUR;
+    const pm = plan.est(t + HOUR / 2);
+    if (pm !== null) out.push({ t, aqi: pm25ToAqi(pm) });
+  }
+  return out;
+}
+
 export function rankGrounds(
   groundIds: string[],
   grounds: Ground[],
@@ -240,8 +257,18 @@ export function rankGrounds(
   picked.forEach((w, i) => (w.rank = i + 1));
 
   const summaries: GroundSummary[] = assessments
-    .map((a) => ({ ...a, bestWindow: picked.find((w) => w.groundId === a.ground.id) ?? null }))
-    .sort((a, b) => (a.bestWindow?.rank ?? 99) - (b.bestWindow?.rank ?? 99));
+    .map((a) => {
+      const plan = plans.get(a.ground.id)!;
+      const nowAqi = nowEstimate(plan, now) ?? a.readingAqi;
+      return {
+        ...a,
+        bestWindow: picked.find((w) => w.groundId === a.ground.id) ?? null,
+        nowAqi,
+        riskNow: Math.round(nowAqi + (100 - a.confidenceScore) * RISK_WEIGHT),
+        hourly: hourlyOutlook(plan, now),
+      };
+    })
+    .sort((a, b) => a.riskNow - b.riskNow);
 
   return { generatedAt: now, windows: picked, grounds: summaries, unavailable };
 }
